@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Peta Jalur Pendakian Burangrang</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+  <style>
+    #map { height: 100vh; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+  <script>
+    // Inisialisasi peta
+    var map = L.map('map').setView([-6.759, 107.531], 14); // titik tengah Burangrang
+
+    // ===== Basemap Layer =====
+    var osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '© OpenStreetMap'
+    });
+
+    var esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles © Esri & contributors'
+    });
+
+    var topo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+      maxZoom: 17,
+      attribution: '© OpenTopoMap contributors'
+    });
+
+    // Default yang aktif OSM
+    osm.addTo(map);
+
+    // ===== Ikon Basecamp =====
+    var basecampIcon = L.icon({
+      iconUrl: "https://cdn-icons-png.flaticon.com/512/684/684908.png",
+      iconSize: [30, 30],
+      iconAnchor: [15, 30],
+      popupAnchor: [0, -28]
+    });
+
+    // ===== Layer Basecamp =====
+    var basecampLayer = fetch('burangrang_basecamp.geojson')
+      .then(res => res.json())
+      .then(data => {
+        return L.geoJSON(data, {
+          pointToLayer: function (feature, latlng) {
+            return L.marker(latlng, {icon: basecampIcon});
+          },
+          onEachFeature: function (feature, layer) {
+            layer.bindPopup("<b>Basecamp</b><br>" + 
+              (feature.properties.nama || "Pos Pendakian"));
+          }
+        }).addTo(map);
+      });
+
+    // ===== Layer Jalur Merah =====
+    var jalurMerahLayer = fetch('jalur_merah.geojson')
+      .then(res => res.json())
+      .then(data => {
+        return L.geoJSON(data, {
+          style: {
+            color: "red",
+            weight: 5,
+            opacity: 0.9
+          },
+          onEachFeature: function (feature, layer) {
+            layer.bindPopup("<b>Jalur Merah</b><br>Gunung Burangrang");
+          }
+        }).addTo(map);
+      });
+
+    // ===== Control Layer =====
+    var baseMaps = {
+      "OpenStreetMap": osm,
+      "Esri World Imagery (Satelit)": esriSat,
+      "OpenTopoMap": topo
+    };
+
+    // Karena layer fetch async, kita bungkus setelah load selesai
+    Promise.all([basecampLayer, jalurMerahLayer]).then(layers => {
+      var overlayMaps = {
+        "Basecamp": layers[0],
+        "Jalur Merah": layers[1]
+      };
+      L.control.layers(baseMaps, overlayMaps).addTo(map);
+    });
+  </script>
+</body>
+</html>
